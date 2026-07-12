@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lista da Festa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --carvao: #241C1A;
+    --brasa: #E8672E;
+    --fogo: #B8391C;
+    --creme: #FBF3E7;
+    --mato: #5C7A5F;
+    --linha: rgba(36,28,26,0.12);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 39px, var(--linha) 39px, var(--linha) 40px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, var(--linha) 39px, var(--linha) 40px),
+      var(--creme);
+    color:var(--carvao);
+    font-family:'Work Sans', sans-serif;
+    min-height:100vh;
+    padding:28px 16px 60px;
+  }
+  .wrap{max-width:520px;margin:0 auto;}
+  header{margin-bottom:22px;}
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:700;
+    font-size:2.2rem;
+    margin:0 0 4px;
+    letter-spacing:-0.01em;
+  }
+  .sub{
+    font-size:0.95rem;
+    color:#5b4f4b;
+    margin:0;
+  }
+  ul{list-style:none;margin:0;padding:0;}
+  li{
+    background:#fff;
+    border:1px solid var(--linha);
+    border-radius:10px;
+    padding:14px 16px;
+    margin-bottom:10px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    position:relative;
+    overflow:hidden;
+  }
+  .info{min-width:0;}
+  .nome{font-weight:600;font-size:1.02rem;}
+  .qtd{font-size:0.82rem;color:#8a7a74;margin-top:2px;}
+  .claim{display:flex;gap:6px;flex-shrink:0;}
+  input[type=text]{
+    font-family:'Work Sans',sans-serif;
+    border:1px solid var(--linha);
+    border-radius:7px;
+    padding:8px 10px;
+    font-size:0.88rem;
+    width:110px;
+    outline:none;
+  }
+  input[type=text]:focus{border-color:var(--brasa);}
+  button{
+    font-family:'Work Sans',sans-serif;
+    font-weight:600;
+    font-size:0.85rem;
+    border:none;
+    border-radius:7px;
+    padding:8px 12px;
+    cursor:pointer;
+    background:var(--brasa);
+    color:#fff;
+    white-space:nowrap;
+  }
+  button:hover{background:var(--fogo);}
+  button:disabled{background:#d8cfc9;cursor:default;}
+  .stamp{
+    font-family:'Fraunces', serif;
+    font-weight:700;
+    font-size:0.95rem;
+    color:var(--mato);
+    border:2px solid var(--mato);
+    border-radius:6px;
+    padding:4px 10px;
+    transform:rotate(-4deg);
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+    flex-shrink:0;
+    cursor:pointer;
+    background:transparent;
+  }
+  .stamp:hover{opacity:0.65;}
+  .stamp small{display:block;font-family:'Work Sans',sans-serif;font-weight:500;text-transform:none;font-size:0.72rem;letter-spacing:0;margin-top:1px;}
+  .add-box{
+    margin-top:20px;
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .add-box input{flex:1;min-width:100px;width:auto;}
+  #status{font-size:0.85rem;color:#8a7a74;margin-top:14px;text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Lista da Festa</h1>
+    <p class="sub">Escolha o que você vai levar 🔥</p>
+  </header>
+  <ul id="lista"></ul>
+  <div class="add-box">
+    <input type="text" id="novoNome" placeholder="Novo item (ex: Carne)">
+    <input type="text" id="novaQtd" placeholder="Qtd (opcional)" style="width:100px;">
+    <button id="btnAdd">Adicionar</button>
+  </div>
+  <p id="status">Conectando...</p>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, collection, doc, setDoc, addDoc, updateDoc,
+  onSnapshot, getDocs
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyADgOUNk7Ti77MsknrSkG1vBYdygMiR2WU",
+  authDomain: "niver-de-dona-maria.firebaseapp.com",
+  projectId: "niver-de-dona-maria",
+  storageBucket: "niver-de-dona-maria.firebasestorage.app",
+  messagingSenderId: "804107684071",
+  appId: "1:804107684071:web:354773786b0ae854637a42"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const itensRef = collection(db, "itens");
+
+const listaEl = document.getElementById('lista');
+const statusEl = document.getElementById('status');
+
+const padrao = [
+  { id: 'refrigerante', nome: 'Refrigerante', qtd: '', quem: '' },
+  { id: 'suco', nome: 'Suco', qtd: '', quem: '' },
+  { id: 'gelo', nome: 'Gelo', qtd: '', quem: '' },
+  { id: 'agua', nome: 'Água mineral', qtd: '', quem: '' },
+  { id: 'carvao', nome: 'Carvão', qtd: '3 pacotes', quem: '' },
+  { id: 'bolo', nome: 'Bolo', qtd: '', quem: 'Cida' },
+];
+
+async function seedSeNecessario() {
+  try {
+    const snap = await getDocs(itensRef);
+    if (snap.empty) {
+      for (const item of padrao) {
+        await setDoc(doc(db, 'itens', item.id), {
+          nome: item.nome, qtd: item.qtd, quem: item.quem
+        });
+      }
+    }
+  } catch (e) {
+    statusEl.textContent = 'Erro ao carregar a lista. Recarregue a página.';
+  }
+}
+
+function render(itens) {
+  listaEl.innerHTML = '';
+  itens.forEach(item => {
+    const li = document.createElement('li');
+    const info = document.createElement('div');
+    info.className = 'info';
+    const nome = document.createElement('div');
+    nome.className = 'nome';
+    nome.textContent = item.nome;
+    info.appendChild(nome);
+    if (item.qtd) {
+      const qtd = document.createElement('div');
+      qtd.className = 'qtd';
+      qtd.textContent = item.qtd;
+      info.appendChild(qtd);
+    }
+    li.appendChild(info);
+
+    if (item.quem) {
+      const stamp = document.createElement('button');
+      stamp.className = 'stamp';
+      stamp.innerHTML = 'Levado <small>por ' + item.quem + ' · toque p/ liberar</small>';
+      stamp.onclick = async () => {
+        try {
+          await updateDoc(doc(db, 'itens', item.id), { quem: '' });
+        } catch (e) {
+          statusEl.textContent = 'Não deu pra atualizar agora, tenta de novo.';
+        }
+      };
+      li.appendChild(stamp);
+    } else {
+      const claim = document.createElement('div');
+      claim.className = 'claim';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = 'Seu nome';
+      const btn = document.createElement('button');
+      btn.textContent = 'Eu levo';
+      btn.onclick = async () => {
+        const v = input.value.trim();
+        if (!v) return;
+        try {
+          await updateDoc(doc(db, 'itens', item.id), { quem: v });
+        } catch (e) {
+          statusEl.textContent = 'Não deu pra salvar agora, tenta de novo.';
+        }
+      };
+      claim.appendChild(input);
+      claim.appendChild(btn);
+      li.appendChild(claim);
+    }
+    listaEl.appendChild(li);
+  });
+}
+
+async function init() {
+  await seedSeNecessario();
+  onSnapshot(itensRef, (snapshot) => {
+    const itens = [];
+    snapshot.forEach(d => itens.push({ id: d.id, ...d.data() }));
+    render(itens);
+    statusEl.textContent = '';
+  }, (err) => {
+    statusEl.textContent = 'Erro de conexão. Verifique sua internet.';
+  });
+
+  document.getElementById('btnAdd').onclick = async () => {
+    const nomeInput = document.getElementById('novoNome');
+    const qtdInput = document.getElementById('novaQtd');
+    const nome = nomeInput.value.trim();
+    if (!nome) return;
+    try {
+      await addDoc(itensRef, { nome, qtd: qtdInput.value.trim(), quem: '' });
+      nomeInput.value = '';
+      qtdInput.value = '';
+    } catch (e) {
+      statusEl.textContent = 'Não deu pra adicionar agora, tenta de novo.';
+    }
+  };
+}
+
+init();
+</script>
+</body>
+</html>
